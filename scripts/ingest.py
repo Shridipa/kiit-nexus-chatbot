@@ -23,11 +23,16 @@ def load_and_tag_documents():
     # Text splitter optimized for FAQ format
     faq_splitter = RecursiveCharacterTextSplitter(
         chunk_size=600,
-        chunk_overlap=120,
-        separators=["\n\n", "\n", "Q:", "A:", "R."]
+        chunk_overlap=200,
+        separators=["\n\n", "\n", "Q:", "A:", "R.", " "]
     )
 
+    processed_files = set()
     for txt_file in processed_path.rglob("*.txt"):
+        if txt_file.name in processed_files:
+            print(f"  ⚠ Skipping duplicate file: {txt_file.name}")
+            continue
+        processed_files.add(txt_file.name)
         # Default category from folder name
         folder_category = txt_file.parent.name
 
@@ -89,9 +94,13 @@ def load_and_tag_documents():
                 file_chunks = faq_splitter.split_documents([doc])
                 for chunk in file_chunks:
                     chunk_text = chunk.page_content.lower()
+                    has_fee_indicator = any(k in chunk_text for k in ["rs.", "per semester", "fee", "/-"])
                     if any(k in chunk_text for k in ["attendance", "r.7", "grading", "r.8", "r.9", "r.10", "supplementary", "grade"]):
                         chunk.metadata["category"] = "exams"
-                    elif any(k in chunk_text for k in ["scholarship", "fee", "r.19"]):
+                    elif any(k in chunk_text for k in ["scholarship", "fee", "r.19", "tuition"]):
+                        chunk.metadata["category"] = "fees"
+                    # Hostel chunk with fee indicators → tag as fees
+                    elif "hostel" in chunk_text and has_fee_indicator:
                         chunk.metadata["category"] = "fees"
                     elif any(k in chunk_text for k in ["library", "sports", "hostel", "health", "ksac", "counselling", "placement"]):
                         chunk.metadata["category"] = "campus"
@@ -99,6 +108,8 @@ def load_and_tag_documents():
                         chunk.metadata["category"] = "exams"
                     elif any(k in chunk_text for k in ["registration", "r.6", "curriculum", "r.2", "credit", "minor", "honours"]):
                         chunk.metadata["category"] = "curriculum"
+                    elif "founder" in chunk_text or "achyuta samanta" in chunk_text:
+                        chunk.metadata["category"] = "university"
                     else:
                         chunk.metadata["category"] = folder_category
                     chunk.metadata["source"] = txt_file.name
@@ -109,7 +120,15 @@ def load_and_tag_documents():
                 file_chunks = faq_splitter.split_documents([doc])
                 for chunk in file_chunks:
                     chunk_text = chunk.page_content.lower()
-                    if any(k in chunk_text for k in ["fee structure", "per semester", "refund", "scholarship", "tuition"]):
+                    # Fee detection — includes hostel fees, seat rent, etc.
+                    fee_keywords = ["fee structure", "per semester", "refund", "scholarship",
+                                    "tuition", "fee", "seat rent", "electricity charges",
+                                    "hostel admission", "boarding charge", "messing charge"]
+                    has_fee_indicator = any(k in chunk_text for k in ["rs.", "per semester", "fee", "/-"])
+                    if any(k in chunk_text for k in fee_keywords):
+                        chunk.metadata["category"] = "fees"
+                    # Hostel chunk that mentions fees → tag as fees, not campus
+                    elif "hostel" in chunk_text and has_fee_indicator:
                         chunk.metadata["category"] = "fees"
                     elif any(k in chunk_text for k in ["placement", "recruiter", "lpa", "ctc", "job offer"]):
                         chunk.metadata["category"] = "placements"
@@ -138,11 +157,33 @@ def load_and_tag_documents():
                     chunk.metadata["source"]   = txt_file.name
                     all_chunks.append(chunk)
 
-            # 6. KIIT NEXUS and all other community files
+            # 6. Hostel Fees — dedicated file
+            elif "hostel_fee" in txt_file.name.lower() or "hostel_fees" in txt_file.name.lower():
+                file_chunks = faq_splitter.split_documents([doc])
+                for chunk in file_chunks:
+                    chunk.metadata["category"] = "fees"
+                    chunk.metadata["source"]   = txt_file.name
+                    all_chunks.append(chunk)
+
+            # 7. Societies — dedicated file
+            elif "societ" in txt_file.name.lower():
+                file_chunks = faq_splitter.split_documents([doc])
+                for chunk in file_chunks:
+                    chunk.metadata["category"] = "campus"
+                    chunk.metadata["source"]   = txt_file.name
+                    all_chunks.append(chunk)
+
+            # 8. KIIT NEXUS and all other community files
             else:
                 file_chunks = faq_splitter.split_documents([doc])
                 for chunk in file_chunks:
-                    chunk.metadata["category"] = folder_category
+                    chunk_text = chunk.page_content.lower()
+                    if "tuition" in chunk_text or "fee" in chunk_text:
+                        chunk.metadata["category"] = "fees"
+                    elif "founder" in chunk_text or "achyuta samanta" in chunk_text:
+                        chunk.metadata["category"] = "university"
+                    else:
+                        chunk.metadata["category"] = folder_category
                     chunk.metadata["source"]   = txt_file.name
                     all_chunks.append(chunk)
 

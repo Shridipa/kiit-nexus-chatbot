@@ -2,7 +2,7 @@
 # KIIT NEXUS Chatbot — .gitignore
 # ============================================
 
-# --- SECRET KEYS (NEVER commit these) ---
+# --- SECRET KEYS 
 .env
 .env.local
 .env.production

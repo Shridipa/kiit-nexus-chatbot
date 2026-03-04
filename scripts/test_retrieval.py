@@ -1,6 +1,6 @@
 from dotenv import load_dotenv
-from langchain_community.embeddings import HuggingFaceEmbeddings
-from langchain_community.vectorstores import Chroma
+from langchain_huggingface import HuggingFaceEmbeddings
+from langchain_chroma import Chroma
 
 load_dotenv()
 
@@ -16,6 +16,11 @@ queries = [
     ("Who founded KIIT?",                        "university"),
     ("What is KIIT Quest?",                      "community"),
     ("When is the mid semester exam in 2025?",   "calendar"),
+    ("What is the tuition cost for computer engineering?", "fees"),
+    ("What is the fee of btech cse?",            "fees"),
+    ("what are the technical socities at kiit",  "campus"),
+    ("what are the tech domains at kiit nexus", "community"),
+    ("What are the hostel fees?",               "fees"),
 ]
 
 print("=== Retrieval Validation ===\n")
